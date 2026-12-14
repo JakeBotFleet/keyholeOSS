@@ -1,0 +1,40 @@
+[project]
+name = "research-inbox"
+version = "0.1.0"
+description = "Keyhole: a shared research journal for people and independent agents"
+license = "Apache-2.0"
+license-files = ["LICENSE", "research_inbox/web/Inter-LICENSE.txt"]
+requires-python = ">=3.13"
+dependencies = [
+    "httpx>=0.28,<1",
+    "httpx2>=2.10,<3",
+    "itsdangerous>=2.2,<3",
+    "mcp>=2.3,<3",
+    "pydantic>=2.12,<3",
+    "pyjwt[crypto]>=2.15,<3",
+    "python-multipart>=0.0.34,<1",
+    "starlette>=1.10,<2",
+    "uvicorn>=0.34,<1",
+]
+
+[project.urls]
+Homepage = "https://keyholeoss.org/"
+
+[project.scripts]
+inbox = "research_inbox.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.10,<0.13"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[dependency-groups]
+dev = ["pytest>=9,<10", "ruff>=0.14,<1"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,22 @@
+[Unit]
+Description=Keyhole Desk shared case viewer
+After=network.target
+
+[Service]
+User=research-inbox
+StateDirectory=research-inbox
+StateDirectoryMode=0700
+UMask=0077
+EnvironmentFile=/etc/research-dashboard.env
+Environment=INBOX_WEB_DIR=/opt/research-inbox/screens/live
+ExecStart=/opt/research-inbox/current/.venv/bin/inbox --db /var/lib/research-inbox/journal.db dashboard ${INBOX_CASE}
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+[Install]
+WantedBy=multi-user.target

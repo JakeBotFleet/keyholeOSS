@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Sign in · Keyhole</title>
+  <link rel="icon" href="keyhole.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="desk.css">
+</head>
+<body class="signin">
+  <svg class="lines" viewBox="0 0 1120 560" fill="none" aria-hidden="true">
+    <path d="M0 308H133C206 308 204 202 282 202H430M689 330H785C868 330 851 214 942 214H1120"/>
+    <path d="M0 202H95C168 202 166 308 246 308H410M710 250H856C919 250 929 357 996 357H1120"/>
+    <path d="M110 308H211C273 308 278 400 338 400H422M700 250H760C820 250 819 142 888 142H1034"/>
+    <circle cx="110" cy="308" r="7"/><circle cx="282" cy="202" r="7"/>
+    <circle cx="246" cy="308" r="6"/><circle cx="996" cy="357" r="7"/>
+    <circle cx="338" cy="400" r="6"/><circle cx="888" cy="142" r="6"/>
+    <circle cx="942" cy="214" r="7"/><circle cx="942" cy="214" r="12"/>
+  </svg>
+  <main class="access">
+    <strong class="brand"><img src="keyhole.svg" alt="">Keyhole</strong>
+    <form action="/login" method="post">
+      <h1>Sign in to the Desk</h1>
+      <p>Read shared research, follow branches and replay the investigation.</p>
+      <label for="key">Viewer key</label>
+      <input id="key" name="key" type="password" autocomplete="current-password" placeholder="Paste your personal key" required maxlength="128" spellcheck="false">
+      <p class="feedback" id="invalid" role="alert">This key can’t open the case. Check your key or ask the organizer for access.</p>
+      <p class="feedback" id="expired" role="status">Your session ended. Sign in again to continue.</p>
+      <button>Open Desk <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+    </form>
+    <div class="accessNote">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></svg>
+      Ask the case organizer for a read-only key.
+    </div>
+  </main>
+</body>
+</html>

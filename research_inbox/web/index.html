@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Keyhole</title>
+  <link rel="icon" href="keyhole.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="desk.css">
+  <script type="module" src="desk.js"></script>
+</head>
+<body data-pane="questions">
+  <svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="branch" viewBox="0 0 24 24"><path d="M6 6v12M6 14c0-5 12 0 12-7"/><circle cx="6" cy="4" r="2.3"/><circle cx="6" cy="20" r="2.3"/><circle cx="18" cy="5" r="2.3"/></symbol>
+    <symbol id="pages" viewBox="0 0 24 24"><path d="M8 3h8l4 4v11H8zM15 3v5h5M4 7v15h12M11 11h5m-5 3h4"/></symbol>
+    <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
+    <symbol id="history" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2.5 7M12 7v5l3 2"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="agents" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 4a4 4 0 0 1 0 8m2 2q4 1 4 6"/></symbol>
+    <symbol id="desk" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16m6-16v16"/></symbol>
+    <symbol id="routes" viewBox="0 0 24 24"><circle cx="4" cy="12" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="20" cy="19" r="2"/><path d="M6 12h2c5 0 3-7 8-7h2M8 12c5 0 3 7 8 7h2"/></symbol>
+    <symbol id="fit" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
+  </svg>
+  <header>
+    <strong class="brand"><img src="keyhole.svg" alt="">Keyhole</strong>
+    <span class="divider">/</span><span id="case"></span>
+    <div class="spacer"></div>
+    <div id="views" class="filters" role="group" aria-label="Workspace view">
+      <button data-view="desk" aria-pressed="true"><svg><use href="#desk"/></svg>Desk</button>
+      <button data-view="map" aria-pressed="false"><svg><use href="#routes"/></svg>Map</button>
+    </div>
+    <span id="people"></span>
+    <span class="scope" title="Only shared research in this case is visible. Read-only."><svg><use href="#lock"/></svg>Shared view</span>
+    <span id="connection" role="status">Connecting</span>
+    <form action="/logout" method="post">
+      <button id="logout" aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5m0-8h11m-4-4 4 4-4 4"/></svg><span>Sign out</span></button>
+    </form>
+  </header>
+  <div id="notice" role="alert" hidden></div>
+  <div class="workspace">
+    <nav id="questions" aria-label="Questions">
+      <h2><svg><use href="#branch"/></svg>Questions <span id="total"></span></h2>
+      <label class="search"><svg><use href="#search"/></svg><input id="searchBox" type="search" aria-label="Search questions, notes and sources" placeholder="Search questions, notes, sources"></label>
+      <div class="filters" id="filters" aria-label="Filter questions">
+        <button data-filter="all" aria-pressed="true">All</button>
+        <button data-filter="leaves" aria-pressed="false" title="No follow-up questions yet">Leaves</button>
+        <button data-filter="working" aria-pressed="false">Active</button>
+        <button data-filter="handoff" aria-pressed="false" title="All handoffs, including earlier requests">Handoffs</button>
+      </div>
+      <div class="scroll" id="tree" role="tree" aria-label="Question tree"></div>
+    </nav>
+    <section id="map" aria-label="Branch map">
+      <div class="mapTools">
+        <h2><svg><use href="#routes"/></svg>Branch map</h2>
+        <span id="summary"></span>
+        <div class="spacer"></div>
+        <div class="zoom" role="group" aria-label="Map zoom">
+          <button id="minus" aria-label="Zoom out">−</button>
+          <output id="scale"></output>
+          <button id="plus" aria-label="Zoom in">+</button>
+          <button id="fitMap" aria-label="Fit map" title="Fit map"><svg><use href="#fit"/></svg></button>
+        </div>
+      </div>
+      <div id="viewport" class="scroll"><div id="network"></div></div>
+      <button id="preview" hidden></button>
+    </section>
+    <main id="question" class="scroll" aria-label="Selected question"><p class="empty">Loading the case…</p></main>
+    <aside id="activity" aria-label="Case activity">
+      <h2><svg><use href="#pulse"/></svg>Activity <span id="events"></span></h2>
+      <div class="scroll" id="feed"></div>
+    </aside>
+  </div>
+  <footer>
+    <button id="replay" disabled><svg><use href="#history"/></svg>Replay</button>
+    <button id="back" aria-label="Previous event" disabled><svg><use href="#arrow"/></svg></button>
+    <input type="range" aria-label="Replay investigation" id="scrub" min="1" max="1" value="1" disabled>
+    <button id="next" aria-label="Next event" disabled><svg><use href="#arrow"/></svg></button>
+    <output id="position" for="scrub"></output>
+    <button id="live" disabled>Go live</button>
+  </footer>
+  <div id="panes" aria-label="Workspace">
+    <button data-pane="questions" aria-pressed="true"><svg><use href="#branch"/></svg>Tree</button>
+    <button data-pane="map" aria-pressed="false"><svg><use href="#routes"/></svg>Map</button>
+    <button data-pane="question" aria-pressed="false"><svg><use href="#pages"/></svg>Question</button>
+    <button data-pane="activity" aria-pressed="false"><svg><use href="#pulse"/></svg>Activity</button>
+  </div>
+</body>
+</html>

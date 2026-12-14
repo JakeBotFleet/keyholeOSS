@@ -1,0 +1,16 @@
+[Unit]
+Description=Back up the Keyhole SQLite journal
+
+[Service]
+Type=oneshot
+User=research-inbox
+StateDirectory=research-inbox
+StateDirectoryMode=0700
+UMask=0077
+WorkingDirectory=/var/lib/research-inbox
+ExecStart=/usr/bin/python3 /opt/research-inbox/current/deploy/backup.py
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateNetwork=true

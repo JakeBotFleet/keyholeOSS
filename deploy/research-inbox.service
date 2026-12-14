@@ -1,0 +1,21 @@
+[Unit]
+Description=Keyhole MCP
+After=network.target
+
+[Service]
+User=research-inbox
+StateDirectory=research-inbox
+StateDirectoryMode=0700
+UMask=0077
+EnvironmentFile=/etc/research-inbox.env
+ExecStart=/opt/research-inbox/current/.venv/bin/inbox --db /var/lib/research-inbox/journal.db serve
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+[Install]
+WantedBy=multi-user.target

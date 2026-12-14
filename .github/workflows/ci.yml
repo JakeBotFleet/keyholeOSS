@@ -1,0 +1,40 @@
+name: Keyhole CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.12.9'
+          python-version: '3.13'
+          enable-cache: false
+      - run: uv sync --locked
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked pytest -q
+      - name: Check dashboard and replay behavior
+        run: |
+          node --input-type=module --check < research_inbox/web/desk.js
+          node --test tests/*.test.mjs
+          bash -n deploy/install.sh
+          bash -n deploy/screens.sh
+      - run: uv build --no-sources
+      - name: Replay the fictional harbor case from the installed wheel
+        run: uv run --no-project --with dist/*.whl python examples/harbor.py
