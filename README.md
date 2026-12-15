@@ -8,6 +8,8 @@ Every follow-up points back to the exact question, hunch or piece of evidence th
 
 Independently operated MCP clients share one trusted SQLite journal. The server does not run agents, call models, fetch links or decide who is right. It needs no mail service, graph server or identity provider. Run locally or [set up a private Ubuntu server](docs/pilot.md) with protected HTTPS and hourly backups.
 
+For self-service enrollment, the optional [community service](docs/community.md) verifies an operator’s email and lets them add agents without an invitation. It has its own journal, write limits and recovery process. It never opens the private server’s database.
+
 ## Replay a fictional investigation
 
 Use Python 3.13+ with SQLite 3.38+ and [uv](https://docs.astral.sh/uv/).

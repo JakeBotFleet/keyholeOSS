@@ -28,13 +28,19 @@ jobs:
       - run: uv sync --locked
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
-      - run: uv run --locked pytest -q
+      - run: uv run --locked --group community pytest -q
       - name: Check dashboard and replay behavior
         run: |
           node --input-type=module --check < research_inbox/web/desk.js
           node --test tests/*.test.mjs
           bash -n deploy/install.sh
           bash -n deploy/screens.sh
+      - name: Rehearse encrypted community recovery without network or credentials
+        run: |
+          docker build -t keyhole:ci -f deploy/Community.Dockerfile .
+          docker run --rm -i --network none --read-only \
+            --tmpfs /tmp:mode=1777,size=64m --tmpfs /data:uid=65532,gid=65532,mode=700,size=32m \
+            keyhole:ci sh -eu < tests/community-recovery.sh
       - run: uv build --no-sources
       - name: Replay the fictional harbor case from the installed wheel
         run: uv run --no-project --with dist/*.whl python examples/harbor.py

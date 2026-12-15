@@ -1,0 +1,9 @@
+**
+!pyproject.toml
+!uv.lock
+!research_inbox/*.py
+!research_inbox/schema.sql
+!deploy/backup.py
+!deploy/community*.py
+!deploy/community-backup.sh
+!deploy/restic-LICENSE.txt
