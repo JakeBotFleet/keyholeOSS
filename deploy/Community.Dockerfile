@@ -13,6 +13,6 @@ COPY --from=build /app/.venv .venv
 COPY --from=restic /usr/bin/restic /usr/local/bin/restic
 COPY deploy/restic-LICENSE.txt /usr/local/share/doc/restic/LICENSE
 COPY research_inbox/*.py research_inbox/schema.sql research_inbox/
-COPY deploy/backup.py deploy/community*.py deploy/community-backup.sh deploy/
+COPY deploy/backup.py deploy/community*.py deploy/
 USER 65532:65532
 CMD ["python", "-m", "deploy.community", "/data/community.db", "--container"]

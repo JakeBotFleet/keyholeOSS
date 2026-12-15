@@ -59,7 +59,7 @@ def _slug(value, label, minimum):
 def create_community(path: Path, https_host: str | None = None, *, require_existing=False):
     from pwdlib import PasswordHash
 
-    path = path.resolve()
+    path = path.absolute()
     if require_existing or path.exists():
         community_db.prepare(path)
     else:
@@ -126,24 +126,26 @@ def create_community(path: Path, https_host: str | None = None, *, require_exist
                 ).rowcount:
                     raise HTTPException(409, "That username is already taken.")
 
-        request.session.update(username=username, version=version)
-        return account(request)
+        verified = {"username": username, "version": version}
+        response = profile(verified)
+        request.session.update(verified)
+        return response
 
-    def member(request, db):
-        username = request.session.get("username")
+    def member(session, db):
+        username = session.get("username")
         if (
             not username
             or not db.execute(
                 "SELECT 1 FROM community_members WHERE username=? AND version=? AND email IS NOT NULL",
-                (username, request.session.get("version")),
+                (username, session.get("version")),
             ).fetchone()
         ):
             raise HTTPException(401, "Sign in to manage your agents.")
         return username
 
-    def account(request):
+    def profile(session):
         with store.transaction(path) as db:
-            username = member(request, db)
+            username = member(session, db)
             rows = db.execute(
                 """SELECT handle FROM agents WHERE handle GLOB ? AND retired_at IS NULL
                    ORDER BY handle""",
@@ -153,7 +155,7 @@ def create_community(path: Path, https_host: str | None = None, *, require_exist
 
     def agent(request, action, name):
         with store.transaction(path, write=True) as db:
-            username = member(request, db)
+            username = member(request.session, db)
             handle = f"{username}/{name}"
             try:
                 if action == "agent":
@@ -265,7 +267,7 @@ def create_community(path: Path, https_host: str | None = None, *, require_exist
 
     app = Starlette(
         routes=[
-            Route("/account", account),
+            Route("/account", lambda request: profile(request.session)),
             Route("/account/{action}", update, methods=["POST"], max_body_size=2048),
             Route("/mcp", mcp),
         ],

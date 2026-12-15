@@ -37,6 +37,13 @@ def check_snapshot(db, *, extra_schema=(), application_id=0):
         raise RuntimeError("Journal contains no investigations")
 
 
+def publish(source, dest):
+    for suffix in ("-wal", "-shm", "-journal"):
+        if dest.with_name(dest.name + suffix).exists(follow_symlinks=False):
+            raise FileExistsError("Use a new path without SQLite sidecars")
+    dest.hardlink_to(source)
+
+
 def verified_copy(source, dest, check):
     # The final path must never expose a partial copy or overwrite a live database.
     with NamedTemporaryFile(dir=dest.parent, delete_on_close=False) as temp:
@@ -46,24 +53,31 @@ def verified_copy(source, dest, check):
         ):
             src.backup(out)
             check(out)
-        dest.hardlink_to(temp.name)
+        publish(temp.name, dest)
 
 
-def backup(directory, *, name="journal", check=check_snapshot, keep=48):
-    folder = directory / "backups"
-    folder.mkdir(mode=0o700, exist_ok=True)
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-    dest = folder / f"{name}-{stamp}.db"
-    verified_copy(directory / f"{name}.db", dest, check)
-    # Rotate only generated snapshots, never a separately named pre-upgrade copy.
-    previous = (
-        path
-        for path in folder.glob(f"{name}-*.db")
-        if path != dest and re.fullmatch(r"\d{8}T\d{12}Z", path.stem.removeprefix(f"{name}-"))
-    )
-    for expired in sorted(previous, reverse=True)[keep - 1 :]:
-        expired.unlink()
-    return dest
+def backup(directory, *, name="journal", check=check_snapshot, keep=48, upload=None):
+    from fcntl import LOCK_EX, flock
+
+    # A scheduled run and a pre-upgrade run share the same local and remote retention.
+    with (directory / ".backup.lock").open("a") as lock:
+        flock(lock, LOCK_EX)
+        folder = directory / "backups"
+        folder.mkdir(mode=0o700, exist_ok=True)
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        dest = folder / f"{name}-{stamp}.db"
+        verified_copy(directory / f"{name}.db", dest, check)
+        # Rotate only generated snapshots, never a separately named pre-upgrade copy.
+        previous = (
+            path
+            for path in folder.glob(f"{name}-*.db")
+            if path != dest and re.fullmatch(r"\d{8}T\d{12}Z", path.stem.removeprefix(f"{name}-"))
+        )
+        for expired in sorted(previous, reverse=True)[keep - 1 :]:
+            expired.unlink(missing_ok=True)
+        if upload:
+            upload(dest)
+        return dest
 
 
 if __name__ == "__main__":

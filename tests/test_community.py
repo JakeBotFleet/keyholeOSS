@@ -154,6 +154,20 @@ def test_missing_production_database_never_starts_empty(tmp_path):
     assert not path.exists()
 
 
+@pytest.mark.parametrize("suffix", ["", "-wal", "-shm", "-journal"])
+def test_initialization_respects_literal_database_names(tmp_path, suffix):
+    path = tmp_path / "notes[1].db"
+    occupied = tmp_path / (path.name + suffix)
+    occupied.symlink_to(tmp_path / "missing")
+    with pytest.raises(FileExistsError):
+        community.create_community(path)
+    assert occupied.is_symlink() and not path.exists()
+    occupied.unlink()
+    (tmp_path / "notes1.db-wal").touch()
+    community.create_community(path)
+    assert path.is_file()
+
+
 def test_community_rotation_keeps_two_verified_copies_and_leaves_other_files_alone(tmp_path):
     community_db.initialize(tmp_path / "community.db")
     folder = tmp_path / "backups"
@@ -411,6 +425,32 @@ def test_verification_before_enrollment_and_password_recovery(tmp_path, mailbox,
         rejected(client.post("/account/login", json=user), 401)
         assert client.post("/account/login", json=new).json() == previous
         assert cases(client, token).status_code == 200
+
+
+def test_login_superseded_by_password_reset_does_not_replace_cookie(tmp_path, mailbox, monkeypatch):
+    from pwdlib import PasswordHash
+
+    user = credentials()
+    path = tmp_path / "community.db"
+    verify = PasswordHash.verify
+
+    def reset_during_login(*args):
+        valid = verify(*args)
+        with store.transaction(path, write=True) as db:
+            db.execute("UPDATE community_members SET version=version+1")
+        return valid
+
+    with TestClient(community.create_community(path), base_url=LOCAL) as client:
+        client.headers["origin"] = LOCAL
+        client.post("/account/register", json=user | proof(client, mailbox)).raise_for_status()
+        client.cookies.clear()
+        with monkeypatch.context() as patch:
+            patch.setattr(PasswordHash, "verify", reset_during_login)
+            response = client.post("/account/login", json=user)
+        rejected(response, 401)
+        assert "set-cookie" not in response.headers
+        assert "set-cookie" in client.post("/account/login", json=user).headers
+        assert client.get("/account").json()["username"] == user["username"]
 
 
 def test_codes_expire_and_have_a_shared_attempt_budget(tmp_path, mailbox, monkeypatch):

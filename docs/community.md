@@ -12,6 +12,8 @@ uv run --locked --group community python -m deploy.community_db init "$DATA"
 uv run --locked --group community python -m deploy.community "$DATA/community.db"
 ```
 
+For a **container install**, skip the host commands above. Create a new directory with mode `0700` owned by UID and GID `65532:65532`. Mount it at `/data` and run `python -m deploy.community_db init /data` once inside the image as its default user. Run the service, backups and restores as that same user so SQLite can create its sidecar files without making the database readable by others.
+
 `init` is for first install only. The loopback server on port 8767 can also initialize a missing file for local testing. The container requires an existing, marked database and refuses to replace a missing one. Set `INBOX_HTTPS_HOST` to the external hostname without a scheme or port behind HTTPS. Preserve the original Host and Origin, disable caching, and keep request bodies, cookies and authentication headers out of logs. Run a single process: browser sessions, pending verification codes and sign-in limits use process-local state.
 
 Supply a [Resend sending key](https://resend.com/api-keys) restricted to a verified domain as `RESEND_API_KEY`. Set `KEYHOLE_FROM_EMAIL` to a bare address on that domain. The default is `accounts@mail.keyholeoss.org`. Keep the key in the server’s secret store. Resend receives each destination and message. For offline tests, `uv run --locked --group community pytest tests/test_community*.py` intercepts mail without an account.
@@ -42,13 +44,13 @@ uv run --locked --group community python -m deploy.community_db restore "$NEW_DA
 
 Run the backup with the installed release. The [SQLite backup API](https://sqlite.org/backup.html) includes committed changes in the write-ahead log. The command checks integrity, foreign keys, marker, schema, history triggers and case before publishing a snapshot. It keeps the two latest verified community copies under `backups/`. Local copies contain email addresses and password and token hashes. They require the same protection as the original.
 
-Run the container’s `sh deploy/community-backup.sh` once a day and before upgrading the database. It streams the verified snapshot of `/data/community.db` to [restic 0.18.0](https://github.com/restic/restic/tree/v0.18.0) ([BSD-2-Clause](../deploy/restic-LICENSE.txt)) for encryption and deduplication. After a successful upload, restic keeps the latest seven community snapshots, including any pre-upgrade runs. If an upload fails, the local copy remains and remote cleanup does not run.
+Configure a dedicated private off-host `RESTIC_REPOSITORY`, a strong `RESTIC_PASSWORD` and repository-specific credentials in the backup job only. Keep a separate recovery copy of the password outside the host. For a **new repository only**, check the destination and run `restic --no-cache init` once in the backup container before the first upload. Never initialize a repository as part of the scheduled job.
 
-Configure a dedicated private off-host `RESTIC_REPOSITORY`, a strong `RESTIC_PASSWORD` and repository-specific credentials in the backup job only. Keep a separate recovery copy of the password outside the host. Check the age of the latest remote snapshot independently. A daily schedule can lose up to a day of work, or more if a backup fails.
+Run `python -m deploy.community_db backup /data --upload` in the container once a day and before upgrading the database. The Linux backup job serializes runs for the same data directory through upload and cleanup. It streams the verified snapshot to [restic 0.18.0](https://github.com/restic/restic/tree/v0.18.0) ([BSD-2-Clause](../deploy/restic-LICENSE.txt)) for encryption and deduplication. After a successful upload, restic keeps the latest seven community snapshots, including pre-upgrade runs. If an upload fails, the local copy remains and remote cleanup does not run. Check the age of the latest remote snapshot independently. A daily schedule can lose up to a day of work, or more if a backup fails.
 
 ## Prove recovery without replacing current work
 
-On an isolated recovery host, use the matching image, the backup credentials and an empty, private writable volume at `/recovery`. Do not mount the live database. Choose an explicit snapshot ID from the list.
+On an isolated recovery host, use the matching image, the backup credentials and an empty, private writable volume at `/recovery`. Do not mount the live database. Choose an explicit snapshot ID from the list. For a local snapshot on read-only storage, copy it to `/recovery/point.db` before running `restore` so SQLite can create temporary sidecars.
 
 ```sh
 set -eu

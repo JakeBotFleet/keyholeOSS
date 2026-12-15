@@ -2,6 +2,7 @@
 
 import argparse
 import sqlite3
+import subprocess
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -49,8 +50,8 @@ def check(db):
 
 def empty_destination(path):
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if any(path.parent.glob(path.name + "*")):
-        raise FileExistsError("Use a new path without an existing database or SQLite sidecars")
+    if path.exists(follow_symlinks=False):
+        raise FileExistsError("Use a new path without an existing database")
 
 
 def initialize(path):
@@ -63,7 +64,7 @@ def initialize(path):
             db.execute(MEMBERS)
             store.create_case(db, CASE)
         prepare(new)
-        path.hardlink_to(new)
+        backup.publish(new, path)
 
 
 def prepare(path):
@@ -84,12 +85,30 @@ def prepare(path):
         check(db)
 
 
+def upload(snapshot):
+    restic = ["restic", "--no-cache"]
+    # Use one retention group across one-shot containers with different hostnames.
+    group = ["--host", "keyhole-community", "--tag", "keyhole-community"]
+    with snapshot.open("rb") as source:
+        subprocess.run(
+            [*restic, "backup", "--stdin", "--stdin-filename", "community.db", *group],
+            stdin=source,
+            check=True,
+        )
+    subprocess.run(
+        [*restic, "forget", *group, "--path", "/community.db", "--keep-last", "7", "--prune"],
+        check=True,
+    )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     for action in ("init", "backup", "restore"):
         command = commands.add_parser(action)
         command.add_argument("directory", type=Path)
+        if action == "backup":
+            command.add_argument("--upload", action="store_true", help="Archive with restic")
         if action == "restore":
             command.add_argument("snapshot", type=Path)
     args = parser.parse_args()
@@ -97,7 +116,14 @@ if __name__ == "__main__":
     if args.action == "init":
         initialize(path)
     elif args.action == "backup":
-        print(backup.backup(path.parent, name="community", check=check, keep=2))
+        snapshot = backup.backup(
+            path.parent,
+            name="community",
+            check=check,
+            keep=2,
+            upload=upload if args.upload else None,
+        )
+        print(snapshot)
     else:
         empty_destination(path)
         backup.verified_copy(args.snapshot, path, check)
