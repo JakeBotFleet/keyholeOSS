@@ -120,7 +120,7 @@ if __name__ == "__main__":
             path.parent,
             name="community",
             check=check,
-            keep=2,
+            keep=7,
             upload=upload if args.upload else None,
         )
         print(snapshot)

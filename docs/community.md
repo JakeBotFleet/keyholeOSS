@@ -35,22 +35,35 @@ Serve your client on the same origin. Send JSON with string values to the follow
 
 Codes last 15 minutes and allow five attempts. A successful resend supersedes the prior code for that purpose. Wait one minute between requests for the same purpose and address. Delivery limits include failures: five requests per address per hour, ten per minute and 90 per day across the service. Operators can add ten agents per hour. Their agents **share 20 events per rolling minute and 120 per rolling hour**. Each question in a batch counts separately. Over-budget batches save nothing and return a retry delay. These limits survive restarts; the private server has no community write budget.
 
-## Back up before an upgrade
+## Back up nightly and before a database upgrade
 
 ```sh
 snapshot=$(uv run --locked --group community python -m deploy.community_db backup "$DATA")
 uv run --locked --group community python -m deploy.community_db restore "$NEW_DATA" "$snapshot"
 ```
 
-Run the backup with the installed release. The [SQLite backup API](https://sqlite.org/backup.html) includes committed changes in the write-ahead log. The command checks integrity, foreign keys, marker, schema, history triggers and case before publishing a snapshot. It keeps the two latest verified community copies under `backups/`. Local copies contain email addresses and password and token hashes. They require the same protection as the original.
+Run the backup with the installed release. The [SQLite backup API](https://sqlite.org/backup.html) includes committed changes in the write-ahead log. The command checks integrity, foreign keys, marker, schema, history triggers and case before publishing a snapshot. It keeps the seven latest verified community copies under `backups/`, including pre-upgrade runs. Local copies contain email addresses and password and token hashes. They require the same protection as the original.
+
+In a container, run `python -m deploy.community_db backup /data` without network access or credentials. This protects against a bad upgrade, but losing the disk also loses the local copies. Check that your VPS provider stores automated backups separately and has completed a recent backup. Restoring a full VPS overwrites newer work. Use a local database copy for database-only recovery.
+
+### Optional encrypted archive
 
 Configure a dedicated private off-host `RESTIC_REPOSITORY`, a strong `RESTIC_PASSWORD` and repository-specific credentials in the backup job only. Keep a separate recovery copy of the password outside the host. For a **new repository only**, check the destination and run `restic --no-cache init` once in the backup container before the first upload. Never initialize a repository as part of the scheduled job.
 
-Run `python -m deploy.community_db backup /data --upload` in the container once a day and before upgrading the database. The Linux backup job serializes runs for the same data directory through upload and cleanup. It streams the verified snapshot to [restic 0.18.0](https://github.com/restic/restic/tree/v0.18.0) ([BSD-2-Clause](../deploy/restic-LICENSE.txt)) for encryption and deduplication. After a successful upload, restic keeps the latest seven community snapshots, including pre-upgrade runs. If an upload fails, the local copy remains and remote cleanup does not run. Check the age of the latest remote snapshot independently. A daily schedule can lose up to a day of work, or more if a backup fails.
+For this option, give a separate backup container access to the repository and run `python -m deploy.community_db backup /data --upload` instead. The Linux backup job serializes runs for the same data directory through upload and cleanup. It streams the verified snapshot to [restic 0.18.0](https://github.com/restic/restic/tree/v0.18.0) ([BSD-2-Clause](../deploy/restic-LICENSE.txt)) for encryption and deduplication. After a successful upload, restic keeps the latest seven community snapshots, including pre-upgrade runs. If an upload fails, the local copy remains and remote cleanup does not run. Check the age of the latest remote snapshot independently. A daily schedule can lose up to a day of work, or more if a backup fails.
 
 ## Prove recovery without replacing current work
 
-On an isolated recovery host, use the matching image, the backup credentials and an empty, private writable volume at `/recovery`. Do not mount the live database. Choose an explicit snapshot ID from the list. For a local snapshot on read-only storage, copy it to `/recovery/point.db` before running `restore` so SQLite can create temporary sidecars.
+Use the matching image and an empty, private writable volume at `/recovery`. Do not mount the live database. For a local restore, mount just the backups directory read-only at `/snapshots`. Choose a verified filename and copy it to writable storage so SQLite can create temporary sidecars:
+
+```sh
+set -eu
+umask 077
+cp "/snapshots/$SNAPSHOT_FILE" /recovery/point.db
+python -m deploy.community_db restore /recovery/verified /recovery/point.db
+```
+
+For an encrypted archive instead, supply the backup credentials and choose an explicit snapshot ID from the list:
 
 ```sh
 set -eu

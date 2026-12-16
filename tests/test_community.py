@@ -168,7 +168,7 @@ def test_initialization_respects_literal_database_names(tmp_path, suffix):
     assert path.is_file()
 
 
-def test_community_rotation_keeps_two_verified_copies_and_leaves_other_files_alone(tmp_path):
+def test_community_rotation_keeps_seven_verified_copies_and_leaves_other_files_alone(tmp_path):
     community_db.initialize(tmp_path / "community.db")
     folder = tmp_path / "backups"
     folder.mkdir()
@@ -177,8 +177,8 @@ def test_community_rotation_keeps_two_verified_copies_and_leaves_other_files_alo
     manual.touch()
     pilot.touch()
     command = [sys.executable, "-m", "deploy.community_db", "backup", tmp_path]
-    copies = [subprocess.check_output(command, text=True).strip() for _ in range(3)]
-    assert {str(p) for p in folder.iterdir()} == {str(manual), str(pilot), *copies[-2:]}
+    copies = [subprocess.check_output(command, text=True).strip() for _ in range(8)]
+    assert {str(p) for p in folder.iterdir()} == {str(manual), str(pilot), *copies[-7:]}
 
 
 @pytest.mark.parametrize(
