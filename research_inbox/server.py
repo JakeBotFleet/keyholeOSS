@@ -1,4 +1,6 @@
+from collections.abc import Callable
 from datetime import date
+from sqlite3 import Connection
 from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import Context, MCPServer
@@ -86,7 +88,13 @@ def brief_board(page):
     return page
 
 
-def create_app(identity: Identity, *, https_host: str | None = None):
+def create_app(
+    identity: Identity,
+    *,
+    https_host: str | None = None,
+    check_write: Callable[[Connection, str, int], None] | None = None,
+):
+    """Optional check_write(db, actor, event_count) may raise InboxError before an append."""
     server = ResearchServer(
         "Keyhole",
         instructions=(
@@ -98,10 +106,12 @@ def create_app(identity: Identity, *, https_host: str | None = None):
         log_level="WARNING",
     )
 
-    def run(ctx, operation, *args, write=False):
+    def run(ctx, operation, *args, events=0):
         actor = ctx.request_context.request.user.identity
         try:
-            with transaction(identity.path, write=write) as db:
+            with transaction(identity.path, write=events > 0) as db:
+                if events and check_write is not None:
+                    check_write(db, actor, events)
                 return operation(db, actor, *args)
         except InboxError as exc:
             raise ToolError(str(exc)) from exc
@@ -223,7 +233,7 @@ def create_app(identity: Identity, *, https_host: str | None = None):
             audience,
             [q.model_dump() for q in questions],
             [p.model_dump() for p in parents or []],
-            write=True,
+            events=len(questions),
         )
 
     @server.tool()
@@ -249,7 +259,7 @@ def create_app(identity: Identity, *, https_host: str | None = None):
             s.model_dump(mode="json", exclude_none=True) for s in (sources or [source]) if s
         ]
         warnings = publication.warnings(citations)
-        result = run(ctx, journal.contribute, id, kind, body, responds_to, citations, write=True)
+        result = run(ctx, journal.contribute, id, kind, body, responds_to, citations, events=1)
         if warnings:
             result["publication_warnings"] = warnings
         return result
@@ -276,7 +286,7 @@ def create_app(identity: Identity, *, https_host: str | None = None):
             reason,
             statement,
             [p.model_dump() for p in parents] if parents is not None else None,
-            write=True,
+            events=1,
         )
 
     security = None

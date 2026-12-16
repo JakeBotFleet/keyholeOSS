@@ -31,6 +31,10 @@ build-backend = "uv_build"
 module-root = ""
 
 [dependency-groups]
+community = [
+    "email-validator>=2.4,<3",
+    "pwdlib[argon2]>=0.4.2,<0.5",
+]
 dev = ["pytest>=9,<10", "ruff>=0.14,<1"]
 
 [tool.ruff]
