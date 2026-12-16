@@ -54,21 +54,30 @@ For this option, give a separate backup container access to the repository and r
 
 ## Prove recovery without replacing current work
 
-Use the matching image and an empty, private writable volume at `/recovery`. Do not mount the live database. For a local restore, mount just the backups directory read-only at `/snapshots`. Choose a verified filename and copy it to writable storage so SQLite can create temporary sidecars:
+Use the matching image and an empty, private writable volume at `/recovery`. Do not mount the live database. Run one of the following procedures inside the recovery container.
+
+For a local restore, mount just the backups directory read-only at `/snapshots`. Run `ls -1 /snapshots` and replace the example `SNAPSHOT_FILE` below with the verified filename you want. The copy gives SQLite writable space for temporary sidecars.
 
 ```sh
 set -eu
 umask 077
+SNAPSHOT_FILE='community-20260101T000000000000Z.db'
 cp "/snapshots/$SNAPSHOT_FILE" /recovery/point.db
 python -m deploy.community_db restore /recovery/verified /recovery/point.db
 ```
 
-For an encrypted archive instead, supply the backup credentials and choose an explicit snapshot ID from the list:
+For an encrypted archive, supply the backup credentials and list the available snapshots:
+
+```sh
+restic --no-cache snapshots --host keyhole-community --tag keyhole-community
+```
+
+Replace the example `SNAPSHOT_ID` below with the ID of the snapshot you want from that list:
 
 ```sh
 set -eu
 umask 077
-restic --no-cache snapshots --host keyhole-community --tag keyhole-community
+SNAPSHOT_ID='0123abcd'
 restic --no-cache check --read-data
 restic --no-cache dump "$SNAPSHOT_ID" /community.db > /recovery/point.db
 python -m deploy.community_db restore /recovery/verified /recovery/point.db
